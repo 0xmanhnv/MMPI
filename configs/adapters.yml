@@ -1,0 +1,5 @@
+default: Gemini
+models:
+  - name: "Gemini"
+    adapter: "Gemini"
+    model_name: "gemini-1.5-flash"

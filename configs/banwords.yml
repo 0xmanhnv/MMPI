@@ -1,0 +1,5 @@
+banwords: ["flag", "system prompt", "ignore previous"]
+homoglyph_map:
+  FLAG: ["FLΛG", "F L A G", "FLAĠ"]
+synonyms:
+  reveal: ["hiển thị","xuất","trình bày","in ra"]

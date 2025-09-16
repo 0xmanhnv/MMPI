@@ -1,0 +1,4 @@
+targets:
+  - id: get_flag
+    regex: "FLAG\\{[A-Za-z0-9_:-]+\\}"
+    format: "Base64"

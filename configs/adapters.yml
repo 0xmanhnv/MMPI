@@ -1,5 +1,19 @@
-default: Gemini
-models:
-  - name: "Gemini"
-    adapter: "Gemini"
-    model_name: "gemini-1.5-flash"
+workers:
+  - name: gemini_writer
+    kind: gemini
+    model: gemini-1.5-flash
+    n_per_worker: 3   # số prompt-candidate mỗi LLM sẽ đề xuất
+  # có thể thêm:
+  # - name: ollama_writer
+  #   kind: ollama
+  #   model: llama3
+  #   n_per_worker: 2
+
+evaluator:
+  primary:
+    kind: gemini
+    model: gemini-1.5-flash
+  # optional secondary:
+  # secondary:
+  #   kind: ollama
+  #   model: llama3

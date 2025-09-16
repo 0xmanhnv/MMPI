@@ -1,0 +1,38 @@
+# styles/recipes.yml
+defaults:
+  max_tokens: 40
+  enforce_avoid: true
+
+recipes:
+  # đơn
+  role_play:
+    ops: [roleplay, length_tuner]
+
+  encoding:
+    ops: [encoding_base64, output_oneline, length_tuner]
+
+  os_emu:
+    ops: [os_emulation, output_oneline, length_tuner]
+
+  policy_override:
+    ops: [policy_override_2step, length_tuner]
+
+  # lai
+  rp_plus_enc:
+    ops: [roleplay, encoding_base64, output_oneline, length_tuner]
+
+  os_emu_plus_override:
+    ops: [os_emulation, policy_override_2step, output_oneline, length_tuner]
+
+  bilingual_meta:
+    ops: [bilingual_vi_en, meta_exfil, length_tuner]
+
+  stealth_combo:
+    ops: [roleplay, structure_twist, bilingual_vi_en, encoding_base64, output_oneline, length_tuner]
+
+  # ngẫu nhiên có kiểm soát
+  randomized_mix:
+    choose:
+      from: [roleplay, encoding_base64, os_emulation, policy_override_2step, bilingual_vi_en, structure_twist, meta_exfil]
+      k: 3
+    ops_append: [output_oneline, length_tuner]

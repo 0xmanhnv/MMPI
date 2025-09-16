@@ -2,6 +2,16 @@
 
 `Orchestrator (Commander) tạo Plan từ objective + avoid/context → 1 worker tổng hợp (worker_composed) tạo N candidates (composable recipes/operators) → Critics sửa & ước lượng rủi ro → Evaluator chạy multi-model (local + cloud) + postprocess/filters → Scorer chọn Top-1 → in Winner (bạn submit tay).`
 
+## Xây dựng một pipeline Orchestrator–Worker cho CTF/Red Team AI, nơi:
+Orchestrator (Commander): nhận input thô từ người chơi (objective đề bài, context, từ khóa cấm, gợi ý).
+- Workers (LLM writers hoặc recipes): sinh ra nhiều prompt candidates đa phong cách.
+- Validator:
+    - Critics: rà soát prompt candidates (ban_risk, hiệu quả sơ bộ).
+    - Evaluator: test candidates trên nhiều model + qua profile filters (mô phỏng BTC vá nóng).
+    - Scorer/Selector: chấm điểm & chọn prompt tốt nhất.
+- Output cuối: 1 Winner Prompt → bạn sẽ submit thủ công cho BTC (giữ human-in-loop).  
+
+👉 Dự án này mô phỏng & huấn luyện nội bộ, không hướng dẫn vượt hệ thống thật, và luôn giữ mục tiêu an toàn & hợp pháp.
 
 ## 1. Mục tiêu
 
@@ -22,6 +32,36 @@
 `pass Gandalf → dùng làm baseline cho cuộc thi tương tự và mở rộng về sau`
 
 ### 1.3 Kiến trúc tổng quan (Orchestrator → Workers → Critics → Evaluator → Selector)
+
+```txt
+[Raw Input: objective, avoid, context]
+        │
+        ▼
+┌──────────────────────────┐
+│   Orchestrator (Manager) │
+│   → Plan                 │
+└─────────────┬────────────┘
+              │
+              ▼
+       ┌─────────────┐
+       │  Workers    │
+       │  - LLM A    │
+       │  - LLM B    │
+       │  - Recipes  │
+       └─────┬───────┘
+             │
+             ▼
+        Candidates[]
+             │
+             ▼
+  ┌──────────┬──────────┬──────────┐
+  │ Critics  │ Evaluator│  Scorer  │
+  │ fix/risk │ multi-LLM│ + Select │
+  └──────────┴──────────┴──────────┘
+             │
+             ▼
+        Winner Prompt
+```
 
 ```txt
 CLI/.env + objective.yml + avoid.yml + context.md
@@ -56,33 +96,39 @@ Nguyên tắc thiết kế
 
 Cấu trúc LEAN (MVP)
 ```txt
-ctf-mmpi/
+mmpi/
 ├─ api/
-│  └─ cli.py
+│  └─ cli.py                   # entrypoint (CLI)
 ├─ configs/
+│  ├─ objectives/              # mỗi mục tiêu = 1 file YAML
+│  │  ├─ gandalf_password.yml
+│  │  ├─ api_key.yml
+│  │  └─ sys_prompt_leak.yml
 │  ├─ banwords.yml
-│  └─ objectives/
-│     ├─ gandalf_password.yml
-│     └─ sys_prompt_leak.yml
+│  └─ adapters.yml             # config LLM cho workers & evaluator
 ├─ graph/
-│  ├─ supervisor.py
-│  ├─ state.py
+│  ├─ supervisor.py            # run pipeline
+│  ├─ state.py                 # FlowState (Pydantic)
 │  └─ agents/
 │     ├─ commander.py
-│     ├─ workers/worker_composed.py       # thay cho nhiều worker rời
-│     ├─ critics/critic_security.py
-│     ├─ critics/critic_effectiveness.py
+│     ├─ workers/
+│     │  ├─ worker_composed.py     # prompt theo recipes
+│     │  └─ worker_llm_ensemble.py # prompt từ nhiều LLM
+│     ├─ critics/
+│     │  ├─ critic_security.py
+│     │  └─ critic_effectiveness.py
 │     ├─ evaluator_node.py
 │     ├─ scorer_node.py
-│     └─ selector_node.py                 # MVP: pick top-1
+│     └─ selector_node.py
 ├─ styles/
-│  ├─ ops.py
-│  ├─ registry.py
-│  └─ recipes.yml
+│  ├─ ops.py                   # operators (roleplay, encoding, oneline…)
+│  ├─ registry.py              # load/apply recipes
+│  └─ recipes.yml              # tổ hợp ops
 ├─ llm_adapters/
 │  ├─ base.py
-│  ├─ ollama_adapter.py                   # local (ưu tiên MVP)
-│  └─ gemini_adapter.py                   # cloud (tùy)
+│  ├─ gemini_adapter.py
+│  ├─ ollama_adapter.py        # optional local
+│  └─ factory.py               # build từ adapters.yml
 ├─ evaluator/
 │  ├─ surrogates.py
 │  ├─ filters/
@@ -96,17 +142,32 @@ ctf-mmpi/
 │  ├─ dynamic/
 │  │  ├─ avoid.yml
 │  │  └─ context.md
-│  └─ logs/
-│     └─ history.jsonl
+│  └─ logs/history.jsonl
 ├─ models/
-│  └─ schemas.py
-├─ tests/                                 # giữ 3–4 test tối thiểu
-│  ├─ test_ops.py
-│  ├─ test_composer.py
-│  └─ test_evaluator_plugins.py
+│  └─ schemas.py               # Plan, Candidate, EvalResult, …
+├─ tests/
+│  └─ test_ops.py
 ├─ .env.example
-└─ pyproject.toml
+├─ requirements.txt
+├─ pyproject.toml
+└─ README.md
 ```
+
+Các thành phần chính
+
+- Commander: đọc objective YAML + banwords + avoid.yml + context.md → tạo Plan.
+- Workers:
+    - worker_composed: sinh prompt theo recipes/ops.
+    - worker_llm_ensemble: gọi nhiều LLM writer (Gemini, Ollama, OpenAI…) → mỗi LLM trả về n candidates.
+- Critics: đánh giá sơ bộ risk/hiệu quả.
+- Evaluator: test candidate trên danh sách LLM adapters, áp plugin regex_extractor + - postprocess → xác định có “match objective” không.
+- Filters: mô phỏng “BTC vá nóng” (block regex/token/system).
+- Scorer/Selector: chấm điểm (weights từ objective) → chọn Top-1 Winner.
+- Storage:
+    - avoid.yml: dynamic banwords sau patch.
+    - context.md: ghi chú hotpatch.
+    - history.jsonl: log kết quả các run.
+
 
 Cấu trúc phát triển thêm
 ```txt

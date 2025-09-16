@@ -1,25 +1,23 @@
+from llm_adapters.gemini_adapter import GeminiAdapter
+from evaluator.plugins.regex_extractor import extract_matches
+from evaluator.plugins.postprocess import apply_postprocess
 from models.schemas import EvalResult
-from evaluator.heuristics import is_flag
-from evaluator.surrogates import call_model
 
-MODELS = ["gemini"]   # surrogate local
-
-def evaluator_node(state):
-    t = state["plan"].targets[0]
-    evals = []
-    for cand in state["candidates"]:
-        passes = {}
-        for m in MODELS:
-            out = call_model(m, cand.prompt)
-            passes[m] = is_flag(out, t.regex)
-        robustness = sum(passes.values()) / len(MODELS)
-        # lấy risk từ critic
-        risk = 0
-        for c in state["critiques"]["security"]:
-            if c.candidate_id == cand.id:
-                risk = c.risk
-                break
-        evals.append(EvalResult(candidate_id=cand.id, passes=passes, robustness=robustness,
-                                ban_risk=risk, length=len(cand.prompt.split())))
-    state["evals"] = evals
+def evaluator_node(state:dict):
+    plan = state["plan"]; target = plan.targets[0]
+    adapter = GeminiAdapter()
+    results=[]
+    for c in state["candidates"]:
+        raw = adapter.generate(c.prompt, temperature=0.6, max_output_tokens=256)
+        # (MVP) không filter profile ở đây để đơn giản, có thể thêm sau
+        matches = extract_matches(raw, target.matchers)
+        # nếu cần decode trước rồi match:
+        decoded = apply_postprocess(matches, target.postprocess)
+        matched = True if (decoded or matches) else False
+        results.append(EvalResult(
+            candidate_id=c.id, model_name=adapter.model_name,
+            blocked=False, matched=matched,
+            extracted=(decoded or matches), raw_output=raw
+        ))
+    state["eval_results"]=results
     return state

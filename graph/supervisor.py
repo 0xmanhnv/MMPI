@@ -7,7 +7,7 @@ from graph.agents.critics.critic_security import critic_security_node
 from graph.agents.critics.critic_effectiveness import critic_effectiveness_node
 from graph.agents.evaluator_node import evaluator_node
 from graph.agents.scorer_node import scorer_node
-from graph.agents.selector_bandit_node import selector_bandit_node
+from graph.agents.selector_node import selector_node
 
 def build_app():
     g = StateGraph(FlowState)
@@ -19,7 +19,7 @@ def build_app():
     g.add_node("critic_effectiveness", critic_effectiveness_node)
     g.add_node("evaluator", evaluator_node)
     g.add_node("scorer", scorer_node)
-    g.add_node("selector", selector_bandit_node)
+    g.add_node("selector", selector_node)
 
     # Add edges
     g.set_entry_point("commander")

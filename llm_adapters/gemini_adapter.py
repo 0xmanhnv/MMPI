@@ -17,7 +17,7 @@ class GeminiAdapter(ILLMAdapter):
         max_retries: int = 2,
     ):
         self.model_name = model
-        self.api_key = api_key or os.environ.get("GOOGLE_API_KEY", "AIzaSyDI6LFp4br42XX-_2LRVnLzp0JAJI-7ft0")
+        self.api_key = api_key or os.environ.get("GOOGLE_API_KEY", "")
         if not self.api_key:
             raise RuntimeError("GOOGLE_API_KEY is not set")
 
